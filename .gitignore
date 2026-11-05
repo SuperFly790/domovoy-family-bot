@@ -1,0 +1,45 @@
+# Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+id_rsa*
+id_ed25519*
+github_domovoy*
+*.kdbx
+# Private runtime data
+*.db
+*.db-*
+*.sqlite
+*.sqlite*
+data/
+shared/
+attachments/
+backups/
+logs/
+diagnostics/
+staging/
+releases/
+dist/
+*.log
+*.bak
+*.backup
+*.zip
+*.tar
+*.7z
+# Local files
+.venv/
+.venv*/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.coverage
+.idea/
+.vscode/
+.DS_Store
