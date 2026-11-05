@@ -1,0 +1,13 @@
+# Changelog
+
+## 0.1.0 — public candidate (2026-11-05)
+
+- Fresh public semantic version. Internal version and repository history remain private.
+- Removed private updater SSH/deploy-key bootstrap; public upstream HTTPS only.
+- Enabled database-bound proposal cancellation authorization.
+- Restricted Docling subprocess environment and diagnostic errors.
+- Made shared family permissions and cloud chat history opt-in by default.
+- Disabled scheduled auto-update by default.
+- Regenerated release manifest and removed personal historic release notes.
+
+Status: **experimental / unaudited for production**.
