@@ -1,4 +1,4 @@
-# Windows — preview 0.1.0
+# Windows — preview 0.2.0
 
 Do **not** install this build on a working bot or an existing family database.
 The upstream source tree is an anonymized archive-derived preview, not an accepted Windows release.

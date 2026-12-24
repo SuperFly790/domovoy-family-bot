@@ -1,4 +1,4 @@
-name: Public candidate static checks
+name: Public candidate offline checks
 on:
   push:
   pull_request:
@@ -6,8 +6,12 @@ on:
 permissions:
   contents: read
 jobs:
-  syntax:
-    runs-on: ubuntu-latest
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -15,5 +19,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Python syntax only (not a production validation)
-        run: python -m compileall -q app deploy scripts tests
+      - name: Install pinned dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Check public source and manifest
+        run: |
+          python -m scripts.repo_guard
+          python -m scripts.package_release --check
+      - name: Offline functional checks (not live Telegram or Windows installation)
+        run: python -m scripts.verify

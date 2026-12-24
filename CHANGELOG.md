@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0 — public candidate (2026-12-24)
+
+- Recurring schedule viewer with person/scope filters, parity, validity, pagination and a link to the existing dated editor.
+- Read-only viewing, private-chat authorization, and regression tests; public security defaults preserved.
+- No database schema migration, automatic update remains disabled.
+
 ## 0.1.0 — public candidate (2026-11-05)
 
 - Fresh public semantic version. Internal version and repository history remain private.

@@ -1,4 +1,4 @@
-# Security and privacy — Domovoy 0.1.0 preview
+# Security and privacy — Domovoy 0.2.0 preview
 
 Never commit credentials (`.env`, API keys, Telegram token), SQLite, attachments, home logs,
 backups, SSH identities or Git history from the private source repository.

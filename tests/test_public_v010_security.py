@@ -7,9 +7,9 @@ ROOT=Path(__file__).resolve().parents[1]
 
 class PublicSecurityContracts(unittest.TestCase):
     def test_public_version_is_consistent(self):
-        self.assertEqual((ROOT/'VERSION').read_text().strip(),'0.1.0')
+        self.assertEqual((ROOT/'VERSION').read_text().strip(),'0.2.0')
         tree=ast.parse((ROOT/'app/__init__.py').read_text())
-        self.assertEqual(tree.body[0].value.value,'0.1.0')
+        self.assertEqual(tree.body[0].value.value,'0.2.0')
 
     def test_no_ssh_deploy_key_bootstrap(self):
         engine=(ROOT/'deploy/engine.py').read_text()
