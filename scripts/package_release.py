@@ -40,7 +40,7 @@ def files(root):
 
 
 def manifest(root):
-    return {'version':(root/'VERSION').read_text().strip(),'source_commit':'PUBLIC_PREVIEW_0_1_0_SOURCE_RECONSTRUCTED',
+    return {'version':(root/'VERSION').read_text().strip(),'source_commit':'PUBLIC_PREVIEW_0_2_0_SOURCE',
             'python':'3.12.x x64','schema_version':4,'updater_protocol':1,'channels':['experimental'],
             'files':{p.relative_to(root).as_posix():hashlib.sha256(p.read_bytes()).hexdigest() for p in files(root)}}
 

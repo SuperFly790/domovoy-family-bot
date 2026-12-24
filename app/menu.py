@@ -8,7 +8,7 @@ MAIN_KB = ReplyKeyboardMarkup(
         [KeyboardButton(text="Семья"), KeyboardButton(text="Добавить")],
         [KeyboardButton(text="Отпуска"), KeyboardButton(text="Каникулы")],
         [KeyboardButton(text="🩺 Дежурства")],
-        [KeyboardButton(text="Правка")],
+        [KeyboardButton(text="♾ Постоянные занятия"), KeyboardButton(text="Правка")],
         [KeyboardButton(text="🌤 Погода"), KeyboardButton(text="Настройки"), KeyboardButton(text="Помощь")],
     ],
     resize_keyboard=True,

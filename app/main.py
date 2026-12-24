@@ -856,6 +856,35 @@ async def status(message: Message) -> None:
     )
 
 
+@router.message(Command("regular"))
+@router.message(F.text.casefold().in_({"♾ постоянные занятия", "постоянные занятия"}))
+async def regular_status(message: Message) -> None:
+    uid = message.from_user.id if message.from_user else None
+    if await silent_deny(message) or message.chat.type != "private" or message.chat.id != uid:
+        return
+    from .regular import panel
+    text, kb = await panel()
+    await message.answer(text, reply_markup=kb)
+
+
+@router.callback_query(F.data.startswith("regular:"))
+async def regular_callback(callback: CallbackQuery) -> None:
+    from aiogram.exceptions import TelegramBadRequest
+    from .regular import panel
+    uid = callback.from_user.id
+    msg = callback.message
+    if not authorized(uid) or not isinstance(msg, Message) or msg.chat.type != "private" or msg.chat.id != uid:
+        await callback.answer()
+        return
+    await callback.answer()
+    text, kb = await panel((callback.data or "").partition(":")[2])
+    try:
+        await msg.edit_text(text, reply_markup=kb)
+    except TelegramBadRequest as exc:
+        if "message is not modified" not in exc.message.lower():
+            raise
+
+
 @router.message(F.text.casefold() == "сегодня")
 async def today(message: Message) -> None:
     if await silent_deny(message): return
@@ -1044,6 +1073,7 @@ async def help_msg(message: Message) -> None:
         "Фото/PDF:\n"
         "• пришлите файл с подписью «Это расписание уроков выбранного человека, распознай и добавь»\n"
         "• я извлеку записи, категории и покажу пакет перед подтверждением.\n\n"
+        "♾ Постоянные занятия: /regular — бессрочные и ограниченные по сроку серии.\n\n"
         "Ручная правка:\n"
         "• Правка → Расписание → человек → день → запись\n"
         "• можно изменить название, время, место, категорию или удалить запись; AI для этого не используется.\n\n"
