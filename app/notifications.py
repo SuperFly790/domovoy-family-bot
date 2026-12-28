@@ -612,7 +612,15 @@ async def due_reminders_for_user(user_id: int, now: datetime) -> list[tuple[Agen
 
     people = await user_people_set(user_id)
     cats = await user_category_map(user_id)
+    # Both global and per-category lead times are limited to 24 hours.
+    # Include tomorrow when any configured lead time reaches across midnight.
+    max_minutes = max(
+        [int(prefs.get("default_reminder_minutes") or 60)]
+        + [int(cp["reminder_minutes"]) for cp in cats.values() if cp.get("reminder_minutes") is not None]
+    )
     items = await agenda_for_date(now.date())
+    if (now + timedelta(minutes=min(1440, max_minutes))).date() > now.date():
+        items.extend(await agenda_for_date(now.date() + timedelta(days=1)))
     out: list[tuple[AgendaItem, int, datetime]] = []
     for item in items:
         if not item.start_time:
@@ -626,8 +634,7 @@ async def due_reminders_for_user(user_id: int, now: datetime) -> list[tuple[Agen
         minutes = cp.get("reminder_minutes")
         if minutes is None:
             minutes = int(prefs.get("default_reminder_minutes") or 60)
-        hour, minute = [int(x) for x in item.start_time.split(":", 1)]
-        event_dt = now.replace(hour=hour, minute=minute, second=0, microsecond=0)
+        event_dt = datetime.fromisoformat(f"{item.item_date}T{item.start_time}").replace(tzinfo=now.tzinfo)
         remind_at = event_dt - timedelta(minutes=int(minutes))
         # Catch-up until event start if server/network was briefly unavailable.
         if remind_at <= now < event_dt:
@@ -676,7 +683,7 @@ async def read_change_cursor(user_id: int) -> int:
 
 
 async def advance_change_cursor(user_id: int, audit_id: int) -> None:
-    """Only call after all preceding rows are either excluded or sent."""
+    """Only call after preceding rows are excluded, sent or terminally exhausted."""
     if audit_id <= 0:
         return
     async with connection() as db:
@@ -696,6 +703,22 @@ async def change_delivery_status(user_id: int, dedupe_key: str) -> str | None:
             (user_id, dedupe_key),
         )).fetchone()
     return str(row['status']) if row else None
+
+
+async def change_delivery_is_exhausted(user_id: int, dedupe_key: str) -> bool:
+    """Terminal failures must not block later alerts; a fresh claim still may send."""
+    settings = get_settings()
+    attempts = max(1, int(settings.notification_max_attempts))
+    stale = max(1, int(settings.notification_retry_stale_minutes))
+    async with connection() as db:
+        row = await (await db.execute(
+            """SELECT 1 FROM notification_deliveries
+               WHERE user_id=? AND dedupe_key=? AND COALESCE(attempt_count,0)>=?
+                 AND (status='failed' OR (status='claimed' AND
+                      (attempted_at IS NULL OR attempted_at < datetime('now', ?))))""",
+            (user_id, dedupe_key, attempts, f"-{stale} minutes"),
+        )).fetchone()
+    return bool(row)
 
 
 def change_matches_preferences(row: dict[str, Any], people: set[str] | None,

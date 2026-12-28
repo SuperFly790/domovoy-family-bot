@@ -103,7 +103,7 @@ async def agenda_for_date(target: date, person_name: str | None = None, *, db=No
         params: list[object] = [target.isoformat(), target.isoformat()]
         person_filter = " AND (p.active=1 OR e.person_id IS NULL)"
         if person_name:
-            person_filter = " AND (p.name_key=? OR e.person_id IS NULL)"
+            person_filter += " AND (p.name_key=? OR e.person_id IS NULL)"
             params.append(person_name.strip().casefold())
 
         rows = await (
@@ -212,7 +212,7 @@ async def agenda_for_date(target: date, person_name: str | None = None, *, db=No
                 FROM overrides o
                 JOIN schedule_templates t ON t.id=o.template_id
                 JOIN people p ON p.id=t.person_id
-                WHERE o.action='move' AND o.new_date=? AND t.active=1
+                WHERE o.action='move' AND o.new_date=? AND t.active=1 AND p.active=1
                 """,
                 (target.isoformat(),),
             )
@@ -256,11 +256,19 @@ async def agenda_for_range(start: date, end: date, person_name: str | None = Non
 
 
 async def next_activity(person_name: str | None, category: str | None, days: int = 60) -> AgendaItem | None:
-    today = datetime.now(ZoneInfo(get_settings().family_timezone)).date()
+    now = datetime.now(ZoneInfo(get_settings().family_timezone))
+    today = now.date()
+    query = category.casefold() if category else None
     for offset in range(days + 1):
         items = await agenda_for_date(today + timedelta(days=offset), person_name)
+        # agenda_for_date is grouped by person, not chronological across people.
+        # Untimed entries still belong to their calendar day and follow timed ones.
+        items.sort(key=lambda i: (i.start_time is None, i.start_time or "", i.sequence_no or 99))
         for item in items:
-            if not category or category.casefold() in item.category.casefold() or category.casefold() in item.title.casefold():
+            if offset == 0 and item.start_time:
+                if datetime.fromisoformat(f"{item.item_date}T{item.start_time}").replace(tzinfo=now.tzinfo) <= now:
+                    continue
+            if not query or query in item.category.casefold() or query in item.title.casefold():
                 return item
     return None
 

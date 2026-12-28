@@ -27,7 +27,6 @@ from .ai import (
     ollama_ready,
     provider_ready,
     refine_draft,
-    summarize_day,
     transcribe_visual_source,
 )
 from .categories import CATEGORY_UI, category_key_for_value, category_label, category_label_with_icon, list_categories, seed_categories
@@ -136,6 +135,7 @@ from .notifications import (
     read_change_cursor,
     advance_change_cursor,
     change_delivery_status,
+    change_delivery_is_exhausted,
     change_matches_preferences,
     user_people_set,
     user_category_map,
@@ -4556,18 +4556,20 @@ async def notification_loop(bot: Bot) -> None:
                 if not claimed:
                     continue
                 try:
+                    # Automatic calendar delivery is deterministic, local and never
+                    # waits on an AI provider (including timeout/backoff/retries).
                     deterministic_text = await build_user_digest(uid, now.date())
-                    text_to_send = deterministic_text
-                    try:
-                        ai_summary = await summarize_day(deterministic_text)
-                        text_to_send = "🧭 Доброе утро. Главное:\n" + ai_summary + "\n\n" + deterministic_text
-                    except Exception:
-                        log.info("AI digest summary unavailable; deterministic digest will be sent")
-                    await bot.send_message(uid, text_to_send)
-                    await mark_notification_sent(uid, dedupe)
+                    await bot.send_message(uid, deterministic_text)
                 except Exception as exc:
                     log.exception("Digest send failed")
                     await mark_notification_failed(uid, dedupe, type(exc).__name__)
+                    continue
+                try:
+                    await mark_notification_sent(uid, dedupe)
+                except Exception:
+                    # Telegram accepted delivery; do not model a SQLite error as
+                    # a failed send. The existing bounded stale retry still applies.
+                    log.exception("DIGEST_SENT_BUT_SQLITE_COMMIT_FAILED")
 
             # Upcoming event reminders. The dedupe key identifies one concrete
             # occurrence + configured reminder interval.
@@ -4659,6 +4661,9 @@ async def notification_loop(bot: Bot) -> None:
                         claimed_keys.append(key)
                         safe_cursor = row_id
                     elif await change_delivery_status(uid, key) == 'sent':
+                        safe_cursor = row_id
+                    elif await change_delivery_is_exhausted(uid, key):
+                        log.warning('CHANGE_DELIVERY_RETRIES_EXHAUSTED')
                         safe_cursor = row_id
                     else:
                         # Pending stale retry: don't advance past an undelivered row.
@@ -4770,8 +4775,10 @@ async def main() -> None:
     await ensure_notification_schema()
     await cleanup_old_attachments()
     provider_name = await get_runtime_provider_name()
-    pstatus = await provider_status(provider_name, live=True)
-    log.info("AI provider=%s ready=%s model=%s", provider_name, pstatus.reachable, pstatus.model)
+    # The strict install/preflight checks live availability separately. Polling,
+    # calendar menus and reminders must start even when optional AI is offline.
+    pstatus = await provider_status(provider_name, live=False)
+    log.info("AI provider=%s configured=%s model=%s (live check deferred)", provider_name, pstatus.configured, pstatus.model)
     if settings.telegram_proxy_url:
         log.info("Telegram proxy enabled")
         bot = Bot(settings.bot_token, session=AiohttpSession(proxy=settings.telegram_proxy_url))
@@ -4779,9 +4786,6 @@ async def main() -> None:
         bot = Bot(settings.bot_token)
     from .runtime import heartbeat
     await bot.get_me(request_timeout=15)
-    if not pstatus.reachable:
-        await bot.session.close()
-        raise RuntimeError("ACTIVE_PROVIDER_NOT_READY")
     dp = Dispatcher()
     from .security import AllowlistMiddleware
     dp.message.outer_middleware(AllowlistMiddleware())
