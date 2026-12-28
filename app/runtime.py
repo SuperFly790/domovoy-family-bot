@@ -12,9 +12,12 @@ from deploy.common import atomic_json
 def redact(value: str) -> str:
     from .config import get_settings
     s = get_settings()
-    for secret in (s.bot_token, s.deepseek_api_key, s.telegram_proxy_url, s.ai_http_proxy, s.weather_yandex_api_key):
-        if secret:
-            value = value.replace(secret, '[REDACTED]')
+    secrets = (s.bot_token, s.deepseek_api_key, s.gemini_api_key, s.telegram_proxy_url,
+               s.ai_http_proxy, s.weather_yandex_api_key)
+    # Providers strip API keys before transmitting them; match those forms too.
+    variants = {v for secret in secrets if secret for v in (secret, secret.strip()) if v}
+    for secret in sorted(variants, key=len, reverse=True):
+        value = value.replace(secret, '[REDACTED]')
     value = re.sub(r'\b\d{5,}:[A-Za-z0-9_-]{15,}', '[TOKEN]', value)
     return re.sub(r'(?i)(?:https?|socks5h?)://[^\s/@]+:[^\s/@]+@', '[PROXY]@', value)
 
